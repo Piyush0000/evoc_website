@@ -13,7 +13,7 @@ const impactData = [
   },
   {
     title: "20+",
-    subtitle: "sellers are doing 1 Crore+ sales annually",
+    subtitle: "sellers are doing 75 Lacs+ sales annually",
     image: "/images/impact/seller_tiers_chart.webp",
     alt: "Seller Tiers"
   },

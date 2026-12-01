@@ -191,7 +191,7 @@ export default function OrdersStatSection() {
         >
           <div className="bg-[#050A30]/40 backdrop-blur-xl border border-white/10 px-5 py-2 rounded-full text-[12px] font-medium text-white/70 flex items-center gap-2 shadow-2xl">
             <span className="text-green-400">↗</span>
-            <span>+24.5% from last month</span>
+            <span>+24.5% from last year</span>
           </div>
         </motion.div>
 

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { inter, instrumentSerif, playfair, bodoni } from "@/lib/fonts";
+import { inter, instrumentSerif } from "@/lib/fonts";
 import "./globals.css";
 import Script from 'next/script'
 
@@ -24,7 +24,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="bg-bg-primary">
       <body
-        className={`${inter.variable} ${instrumentSerif.variable} ${playfair.variable} ${bodoni.variable} font-sans antialiased text-text-white selection:bg-brand-blue/30`}
+        className={`${inter.variable} ${instrumentSerif.variable} font-sans antialiased text-text-white selection:bg-brand-blue/30`}
         suppressHydrationWarning
       >
         {/* Google Ads Tag */}
