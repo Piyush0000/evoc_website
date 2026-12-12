@@ -62,16 +62,18 @@ export default function Navbar() {
               transition={{ duration: 0.4, ease: 'easeInOut' }}
               className="flex items-center shadow-2xl"
             >
-              {['Home', 'Offering', 'About', 'Pricing', 'Blog'].map((item) => {
+              {['Home', 'Offering', 'About', 'Pricing', 'Partners', 'Blog'].map((item) => {
                 const isBlog = item === 'Blog';
                 const isAbout = item === 'About';
                 const isPricing = item === 'Pricing';
+                const isPartners = item === 'Partners';
                 const isHome = item === 'Home';
                 
                 let href = `#${item.toLowerCase()}`;
                 if (isHome) href = '/';
                 if (isAbout) href = '/about';
                 if (isPricing) href = '/#impact';
+                if (isPartners) href = '/partners';
                 if (isBlog) href = '/blog';
                 
                 return (
@@ -147,16 +149,18 @@ export default function Navbar() {
             className="fixed inset-0 z-[90] bg-black/95 backdrop-blur-2xl md:hidden pt-32 px-10"
           >
             <div className="flex flex-col gap-8">
-              {['Home', 'Offering', 'About', 'Pricing', 'Blog'].map((item, i) => {
+              {['Home', 'Offering', 'About', 'Pricing', 'Partners', 'Blog'].map((item, i) => {
                 const isBlog = item === 'Blog';
                 const isAbout = item === 'About';
                 const isPricing = item === 'Pricing';
+                const isPartners = item === 'Partners';
                 const isHome = item === 'Home';
                 
                 let href = `#${item.toLowerCase()}`;
                 if (isHome) href = '/';
                 if (isAbout) href = '/about';
                 if (isPricing) href = '/#impact';
+                if (isPartners) href = '/partners';
                 if (isBlog) href = '/blog';
                 
                 return (
