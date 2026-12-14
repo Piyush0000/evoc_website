@@ -9,7 +9,18 @@ import { BUSINESS_TYPE_OPTIONS } from './content';
 const inputBase =
   'w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3.5 text-base text-white outline-none transition-all placeholder:text-white/25 focus:border-[#183EEB] focus:bg-white/[0.07] focus:shadow-[0_0_0_3px_rgba(24,62,235,0.2)] sm:text-sm';
 
-const EMPTY = { name: '', mobile: '', email: '', notes: '', website: '' };
+// Keys match the CRM's partner-lead fields.
+const EMPTY = {
+  contactName: '',
+  agencyName: '',
+  email: '',
+  phone: '',
+  website: '',
+  city: '',
+  monthlyMerchants: '',
+  notes: '',
+  hp_field: '', // honeypot
+};
 
 function Field({
   label,
@@ -58,10 +69,10 @@ export default function ApplicationForm({
   };
 
   const validate = (): string | null => {
-    if (form.name.trim().length < 2) return 'Please enter your full name.';
-    if (!/^[6-9]\d{9}$/.test(form.mobile)) return 'Please enter a valid 10-digit mobile number.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) return 'Please enter a valid email address.';
-    if (!businessType) return 'Please select your business type.';
+    if (form.contactName.trim().length < 2) return 'Please enter your full name.';
+    if (form.agencyName.trim().length < 2) return 'Please enter your agency or company name.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) return 'Please enter a valid work email.';
+    if (!/^[6-9]\d{9}$/.test(form.phone)) return 'Please enter a valid 10-digit phone number.';
     return null;
   };
 
@@ -81,13 +92,7 @@ export default function ApplicationForm({
       const res = await fetch('/api/partners', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...form,
-          name: form.name.trim(),
-          email: form.email.trim(),
-          notes: form.notes.trim(),
-          businessType,
-        }),
+        body: JSON.stringify({ ...form, businessType }),
       });
 
       if (!res.ok) {
@@ -102,7 +107,7 @@ export default function ApplicationForm({
         console.error('Meta Pixel error:', err);
       }
 
-      setSubmittedName(form.name.trim());
+      setSubmittedName(form.contactName.trim());
       setForm(EMPTY);
       onBusinessTypeChange('');
     } catch (err: unknown) {
@@ -153,15 +158,15 @@ export default function ApplicationForm({
   return (
     <form onSubmit={onSubmit} noValidate className="flex h-full flex-col gap-5">
       {/* The last row (notes) absorbs spare height so the card never has a blank block. */}
-      <div className="grid flex-1 grid-cols-1 gap-5 sm:grid-cols-2 sm:grid-rows-[auto_auto_minmax(0,1fr)]">
-        <Field label="Full name" htmlFor="name">
+      <div className="grid flex-1 grid-cols-1 gap-5 sm:grid-cols-2 sm:grid-rows-[auto_auto_auto_auto_minmax(0,1fr)]">
+        <Field label="Full name" htmlFor="contactName">
           <input
-            id="name"
-            name="name"
+            id="contactName"
+            name="contactName"
             type="text"
             autoComplete="name"
-            value={form.name}
-            onChange={(e) => set('name', e.target.value)}
+            value={form.contactName}
+            onChange={(e) => set('contactName', e.target.value)}
             placeholder="Your name"
             maxLength={120}
             required
@@ -169,28 +174,22 @@ export default function ApplicationForm({
           />
         </Field>
 
-        <Field label="Mobile number" htmlFor="mobile">
-          <div className="flex gap-2">
-            <span className="flex shrink-0 items-center rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-xs font-semibold text-white/70">
-              +91
-            </span>
-            <input
-              id="mobile"
-              name="mobile"
-              type="tel"
-              inputMode="numeric"
-              autoComplete="tel-national"
-              value={form.mobile}
-              onChange={(e) => set('mobile', e.target.value.replace(/\D/g, '').slice(0, 10))}
-              placeholder="10-digit mobile"
-              maxLength={10}
-              required
-              className={`${inputBase} min-w-0`}
-            />
-          </div>
+        <Field label="Agency / company" htmlFor="agencyName">
+          <input
+            id="agencyName"
+            name="agencyName"
+            type="text"
+            autoComplete="organization"
+            value={form.agencyName}
+            onChange={(e) => set('agencyName', e.target.value)}
+            placeholder="Agency or company name"
+            maxLength={120}
+            required
+            className={inputBase}
+          />
         </Field>
 
-        <Field label="Email address" htmlFor="email">
+        <Field label="Work email" htmlFor="email">
           <input
             id="email"
             name="email"
@@ -205,7 +204,71 @@ export default function ApplicationForm({
           />
         </Field>
 
-        <Field label="Business type" htmlFor="businessType">
+        <Field label="Phone / WhatsApp" htmlFor="phone">
+          <div className="flex gap-2">
+            <span className="flex shrink-0 items-center rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-xs font-semibold text-white/70">
+              +91
+            </span>
+            <input
+              id="phone"
+              name="phone"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              value={form.phone}
+              onChange={(e) => set('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
+              placeholder="10-digit number"
+              maxLength={10}
+              required
+              className={`${inputBase} min-w-0`}
+            />
+          </div>
+        </Field>
+
+        <Field label="Agency website" htmlFor="website" optional>
+          <input
+            id="website"
+            name="website"
+            type="text"
+            inputMode="url"
+            autoComplete="url"
+            value={form.website}
+            onChange={(e) => set('website', e.target.value)}
+            placeholder="youragency.com"
+            maxLength={200}
+            className={inputBase}
+          />
+        </Field>
+
+        <Field label="City" htmlFor="city" optional>
+          <input
+            id="city"
+            name="city"
+            type="text"
+            autoComplete="address-level2"
+            value={form.city}
+            onChange={(e) => set('city', e.target.value)}
+            placeholder="Your city"
+            maxLength={80}
+            className={inputBase}
+          />
+        </Field>
+
+        <Field label="Merchants / month" htmlFor="monthlyMerchants" optional>
+          <input
+            id="monthlyMerchants"
+            name="monthlyMerchants"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            value={form.monthlyMerchants}
+            onChange={(e) => set('monthlyMerchants', e.target.value.replace(/\D/g, '').slice(0, 5))}
+            placeholder="e.g. 10"
+            className={inputBase}
+          />
+        </Field>
+
+        <Field label="Business type" htmlFor="businessType" optional>
           <div className="group/select relative">
             <select
               id="businessType"
@@ -215,7 +278,6 @@ export default function ApplicationForm({
                 onBusinessTypeChange(e.target.value);
                 if (error) setError(null);
               }}
-              required
               className={`${inputBase} cursor-pointer appearance-none pr-10 ${businessType ? '' : '!text-white/25'}`}
             >
               <option value="" disabled className="bg-[#0e0f15] text-white/40">
@@ -231,14 +293,14 @@ export default function ApplicationForm({
           </div>
         </Field>
 
-        <Field label="About your network" htmlFor="notes" optional className="flex flex-col sm:col-span-2">
+        <Field label="Notes / preferred meeting time" htmlFor="notes" optional className="flex flex-col sm:col-span-2">
           <textarea
             id="notes"
             name="notes"
             rows={3}
             value={form.notes}
             onChange={(e) => set('notes', e.target.value)}
-            placeholder="Who can you introduce to EVOC?"
+            placeholder="Who can you introduce to EVOC? When should we call?"
             maxLength={1000}
             className={`${inputBase} min-h-[96px] flex-1 resize-none`}
           />
@@ -247,15 +309,15 @@ export default function ApplicationForm({
 
       {/* Honeypot: hidden from people and assistive tech, bots fill it in */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-        <label htmlFor="website">Website</label>
+        <label htmlFor="hp_field">Leave this empty</label>
         <input
-          id="website"
-          name="website"
+          id="hp_field"
+          name="hp_field"
           type="text"
           tabIndex={-1}
           autoComplete="off"
-          value={form.website}
-          onChange={(e) => set('website', e.target.value)}
+          value={form.hp_field}
+          onChange={(e) => set('hp_field', e.target.value)}
         />
       </div>
 

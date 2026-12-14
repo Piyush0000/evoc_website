@@ -1,17 +1,24 @@
 import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 import { BUSINESS_TYPE_OPTIONS } from '@/app/partners/content';
+import { API_BASE_URL } from '@/lib/apiBase';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 type PartnerPayload = {
-  name?: string;
-  mobile?: string;
+  // required
+  contactName?: string;
+  agencyName?: string;
   email?: string;
-  businessType?: string;
+  phone?: string;
+  // optional
+  website?: string;
+  city?: string;
+  monthlyMerchants?: number | string;
   notes?: string;
-  website?: string; // honeypot — real users never fill this in
+  businessType?: string; // not a CRM field, folded into notes
+  hp_field?: string; // honeypot — real users never fill this in
 };
 
 const escapeHtml = (value: string = '') =>
@@ -36,28 +43,44 @@ export async function POST(request: Request) {
   }
 
   // Honeypot tripped: pretend success so bots learn nothing, but do no work.
-  if (typeof body.website === 'string' && body.website.trim() !== '') {
+  if (typeof body?.hp_field === 'string' && body.hp_field.trim() !== '') {
     return NextResponse.json({ success: true }, { status: 200 });
   }
 
-  const name = singleLine(String(body.name ?? '')).slice(0, 120);
-  const cleanMobile = String(body.mobile ?? '').replace(/\D/g, '').slice(-10);
-  const email = singleLine(String(body.email ?? '')).slice(0, 160);
-  const businessType = String(body.businessType ?? '').trim();
-  const notes = String(body.notes ?? '').trim().slice(0, 1000);
+  const contactName = singleLine(String(body?.contactName ?? '')).slice(0, 120);
+  const agencyName = singleLine(String(body?.agencyName ?? '')).slice(0, 120);
+  const email = singleLine(String(body?.email ?? '')).slice(0, 160);
+  const cleanPhone = String(body?.phone ?? '').replace(/\D/g, '').slice(-10);
+  const website = singleLine(String(body?.website ?? '')).slice(0, 200);
+  const city = singleLine(String(body?.city ?? '')).slice(0, 80);
+  const merchantsRaw = String(body?.monthlyMerchants ?? '').trim();
+  const monthlyMerchants = merchantsRaw === '' ? undefined : Number(merchantsRaw);
+  const userNotes = String(body?.notes ?? '').trim().slice(0, 1000);
+  const businessType = String(body?.businessType ?? '').trim();
 
-  if (name.length < 2) {
+  if (contactName.length < 2) {
     return NextResponse.json({ error: 'Please enter your full name.' }, { status: 400 });
   }
-  if (!/^[6-9]\d{9}$/.test(cleanMobile)) {
-    return NextResponse.json({ error: 'Please enter a valid 10-digit mobile number.' }, { status: 400 });
+  if (agencyName.length < 2) {
+    return NextResponse.json({ error: 'Please enter your agency or company name.' }, { status: 400 });
   }
   if (!EMAIL_RE.test(email)) {
-    return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
+    return NextResponse.json({ error: 'Please enter a valid work email.' }, { status: 400 });
   }
-  if (!BUSINESS_TYPE_OPTIONS.includes(businessType)) {
-    return NextResponse.json({ error: 'Please select your business type.' }, { status: 400 });
+  if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+    return NextResponse.json({ error: 'Please enter a valid 10-digit phone number.' }, { status: 400 });
   }
+  if (
+    monthlyMerchants !== undefined &&
+    (!Number.isInteger(monthlyMerchants) || monthlyMerchants < 0 || monthlyMerchants > 100000)
+  ) {
+    return NextResponse.json({ error: 'Merchants per month must be a whole number.' }, { status: 400 });
+  }
+  if (businessType && !BUSINESS_TYPE_OPTIONS.includes(businessType)) {
+    return NextResponse.json({ error: 'Please select a valid business type.' }, { status: 400 });
+  }
+
+  const notes = [businessType && `Business type: ${businessType}`, userNotes].filter(Boolean).join('\n');
 
   const submissionDate = new Date().toLocaleString('en-IN', {
     timeZone: 'Asia/Kolkata',
@@ -84,11 +107,14 @@ export async function POST(request: Request) {
       });
 
       const rows: [string, string][] = [
-        ['Full Name', name],
-        ['Mobile Number', `+91 ${cleanMobile}`],
-        ['Email', email],
-        ['Business Type', businessType],
+        ['Contact Name', contactName],
+        ['Agency / Company', agencyName],
+        ['Work Email', email],
+        ['Phone / WhatsApp', `+91 ${cleanPhone}`],
       ];
+      if (website) rows.push(['Website', website]);
+      if (city) rows.push(['City', city]);
+      if (monthlyMerchants !== undefined) rows.push(['Est. Merchants / Month', String(monthlyMerchants)]);
       if (notes) rows.push(['Notes', notes]);
       rows.push(['Submitted At (IST)', submissionDate]);
 
@@ -127,11 +153,11 @@ export async function POST(request: Request) {
                 <tbody>${htmlRows}</tbody>
               </table>
               <div style="margin-top: 24px; text-align: center;">
-                <a href="https://wa.me/91${cleanMobile}?text=${encodeURIComponent(`Hi, thanks for applying to the EVOC Labs Partner Program!`)}"
+                <a href="https://wa.me/91${cleanPhone}?text=${encodeURIComponent(`Hi, thanks for applying to the EVOC Labs Partner Program!`)}"
                    style="display: inline-block; background: #25D366; color: #ffffff; padding: 12px 24px; border-radius: 10px; font-weight: 700; font-size: 14px; text-decoration: none; margin-right: 8px;">
                   Chat on WhatsApp
                 </a>
-                <a href="tel:+91${cleanMobile}"
+                <a href="tel:+91${cleanPhone}"
                    style="display: inline-block; background: #183EEB; color: #ffffff; padding: 12px 24px; border-radius: 10px; font-weight: 700; font-size: 14px; text-decoration: none;">
                   Call Applicant
                 </a>
@@ -150,7 +176,7 @@ export async function POST(request: Request) {
         from: `"EVOC Labs Partners" <${user}>`,
         to,
         replyTo: email,
-        subject: `New Partner Application: ${name} (+91 ${cleanMobile})`,
+        subject: `New Partner Application: ${contactName}, ${agencyName} (+91 ${cleanPhone})`,
         text: textBody,
         html: htmlBody,
       });
@@ -163,50 +189,38 @@ export async function POST(request: Request) {
     console.warn('[partner-lead] GMAIL_USER or GMAIL_APP_PASSWORD missing in env.');
   }
 
-  // 2. Dispatch to the Orbit Admin CRM (same endpoint /api/demo uses)
+  // 2. Create the partner lead in the CRM
   let crmSent = false;
-  const rawApiBase = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'http://localhost:5000';
-  const apiBase = rawApiBase.replace(/\/+$/, '');
+  const crmUrl = `${API_BASE_URL}/api/public/partner-leads`;
 
+  // Required fields are always sent; optional ones only when the applicant filled them in.
   const crmPayload = {
-    name,
-    phoneNumber: `+91 ${cleanMobile}`,
-    phone: cleanMobile,
+    contactName,
+    agencyName,
     email,
-    formType: 'channel-partner',
-    status: 'LEADS',
-    metadata: {
-      businessType,
-      notes: notes || undefined,
-      source: 'Evoc Labs Website (Partner Program)',
-      submittedAt: submissionDate,
-    },
+    phone: `+91${cleanPhone}`,
+    ...(website ? { website } : {}),
+    ...(city ? { city } : {}),
+    ...(monthlyMerchants !== undefined ? { monthlyMerchants } : {}),
+    ...(notes ? { notes } : {}),
   };
 
   try {
-    const crmRes = await fetch(`${apiBase}/leads`, {
+    const crmRes = await fetch(crmUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(crmPayload),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(10000),
     });
 
     if (crmRes.ok || crmRes.status === 409) {
       crmSent = true;
-    } else if (crmRes.status === 404) {
-      const retryRes = await fetch(`${apiBase}/api/leads`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(crmPayload),
-        signal: AbortSignal.timeout(8000),
-      });
-      crmSent = retryRes.ok || retryRes.status === 409;
     } else {
       const errText = await crmRes.text().catch(() => '');
       console.warn(`[partner-lead] CRM returned status ${crmRes.status}: ${errText.slice(0, 300)}`);
     }
   } catch (err: unknown) {
-    console.warn('[partner-lead] Could not reach CRM at', apiBase, err instanceof Error ? err.message : err);
+    console.warn('[partner-lead] Could not reach CRM at', crmUrl, err instanceof Error ? err.message : err);
   }
 
   // Never tell an applicant "success" if the lead went nowhere.
@@ -221,6 +235,8 @@ export async function POST(request: Request) {
     {
       success: true,
       message: 'Partner application received.',
+      emailSent,
+      crmSent,
       ...(emailError ? { emailNotice: emailError } : {}),
     },
     { status: 200 }
